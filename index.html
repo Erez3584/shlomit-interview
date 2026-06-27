@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>כלי תחקור — שלומית · סבב 2</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  :root {
+    --navy:#1A3A6B; --blue:#2E5BA8; --teal:#0F6E56; --amber:#C8A84B;
+    --coral:#993C1D; --bg:#F4F6FA; --card:#FFFFFF; --text:#1A1A2E;
+    --med:#555577; --border:#DDE3EE; --green:#2E7D32; --lgreen:#E8F5E9;
+    --red:#C0392B;
+  }
+  body {
+    font-family: -apple-system, "Segoe UI", Arial, sans-serif;
+    background: var(--bg); color: var(--text); line-height:1.6;
+    padding: 20px; max-width: 860px; margin: 0 auto;
+    padding-top: 76px;
+  }
+
+  /* אינדיקטור הקלטה צף בראש */
+  .floating-indicator {
+    position: fixed; top:0; left:0; right:0; z-index:100;
+    background: var(--navy); color:#fff; padding:12px 24px;
+    display:flex; justify-content:space-between; align-items:center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  .floating-indicator .rec-info { display:flex; align-items:center; gap:12px; }
+  .rec-dot {
+    width:11px; height:11px; border-radius:50%; background: var(--red);
+    animation: pulse 1.4s infinite;
+  }
+  .rec-dot.paused { background: var(--amber); animation:none; }
+  .rec-time {
+    font-family: "Courier New", monospace; font-size:15px; font-weight:600;
+    color:#DDE7F5;
+  }
+  .floating-indicator .pause-btn {
+    background: rgba(255,255,255,0.15); color:#fff;
+    border:1px solid rgba(255,255,255,0.3);
+    padding: 7px 16px; font-size:13px; cursor:pointer; border-radius:6px;
+    transition: background .2s;
+  }
+  .floating-indicator .pause-btn:hover { background: rgba(255,255,255,0.28); }
+  .floating-indicator.paused { background: var(--coral); }
+
+  /* header */
+  header {
+    background: var(--navy); color:#fff; padding: 24px 28px;
+    border-radius: 14px; margin-bottom: 20px;
+  }
+  header h1 { font-size: 24px; font-weight:600; margin-bottom:6px; }
+  header p { font-size: 14px; color:#BBCCEE; }
+  .progress-bar {
+    height: 6px; background: rgba(255,255,255,0.2); border-radius:3px;
+    margin-top:16px; overflow:hidden;
+  }
+  .progress-fill { height:100%; background: var(--amber); width:0%; transition: width .4s; }
+
+  /* stage labels */
+  .stage-label {
+    display:inline-block; font-size:12px; font-weight:600; padding:4px 12px;
+    border-radius:6px; margin-bottom:12px;
+  }
+  .stage-welcome { background:#EEE; color:#555; }
+  .stage-block1 { background:#EBF0FA; color:var(--blue); }
+  .stage-block2 { background:#E1F5EE; color:var(--teal); }
+  .stage-block3 { background:#FBF3E0; color:#8A6D1B; }
+  .stage-close { background:#EEE; color:#555; }
+
+  /* cards */
+  .card {
+    background: var(--card); border:0.5px solid var(--border);
+    border-radius: 14px; padding: 28px; margin-bottom: 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .q-number { font-size:13px; color:var(--med); margin-bottom:8px; }
+  .q-text { font-size:20px; font-weight:500; margin-bottom:14px; line-height:1.55; }
+  .q-note {
+    font-size:13px; color:var(--med); font-style:italic;
+    background:#F7F7F5; padding:10px 14px; border-radius:8px; margin-bottom:18px;
+    border-right:3px solid var(--amber);
+  }
+
+  /* buttons */
+  .controls { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  button {
+    font-family: inherit; font-size:15px; font-weight:500; cursor:pointer;
+    border:none; border-radius:10px; padding:12px 22px; transition: all .2s;
+  }
+  .btn-record { background: var(--coral); color:#fff; }
+  .btn-record.recording { background:#C0392B; animation: pulse 1.4s infinite; }
+  .btn-record:disabled { background:#BBB; cursor:not-allowed; animation:none; }
+  .btn-nav { background: var(--blue); color:#fff; }
+  .btn-nav:disabled { background:#BBB; cursor:not-allowed; }
+  .btn-ghost { background:transparent; color:var(--med); border:1px solid var(--border); }
+  .btn-primary { background: var(--navy); color:#fff; font-size:17px; padding:14px 32px; }
+  .btn-primary:hover { background: var(--blue); }
+  .btn-primary:disabled { background:#999; cursor:not-allowed; }
+  .btn-success { background: var(--green); color:#fff; }
+  .btn-success:hover { background: #246B27; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.65;} }
+
+  /* rec status */
+  .rec-status { font-size: 13px; }
+  .rec-status.background { color: var(--med); font-style: italic; }
+  .rec-status.transcribing { color: var(--coral); font-weight: 500; font-size: 14px; }
+
+  /* transcript */
+  .transcript {
+    margin-top:18px; padding:16px; background:#FAFBFC;
+    border:1px solid var(--border); border-radius:10px; min-height:90px;
+    font-size:16px; line-height:1.7;
+  }
+  .transcript:empty::before {
+    content:"כאן יופיע התמלול בזמן אמת... ניתן גם להקליד ידנית."; color:#AAB; font-style:italic;
+  }
+  .transcript[contenteditable="true"] { outline:none; }
+  .transcript.editable { border-color: var(--blue); background:#fff; }
+  .edit-hint { font-size:12px; color:var(--med); margin-top:6px; }
+
+  /* navigation */
+  .nav-row {
+    display:flex; justify-content:space-between; gap:12px; margin-top:18px;
+  }
+  .saved-pill {
+    display:inline-block; font-size:12px; color:var(--green);
+    background:var(--lgreen); padding:3px 10px; border-radius:6px; margin-right:8px;
+  }
+
+  /* warnings */
+  .warn {
+    background:#FEF6E7; border:1px solid #F0D9A0; color:#8A6D1B;
+    padding:12px 16px; border-radius:10px; font-size:13px; margin-bottom:16px;
+  }
+
+  /* welcome screen */
+  .welcome-screen { padding: 32px 30px; }
+  .welcome-screen h2 { color:var(--navy); font-size:26px; margin-bottom:18px; }
+  .welcome-screen p { font-size:16px; margin-bottom:14px; }
+  .welcome-screen ul { margin: 18px 0; padding-right: 24px; }
+  .welcome-screen ul li { margin-bottom: 10px; font-size: 16px; }
+  .welcome-screen .btn-primary { margin-top: 14px; }
+  .welcome-screen .center { text-align:center; }
+
+  /* mic test */
+  .mic-test { text-align: center; padding: 30px; }
+  .mic-test h2 { color:var(--navy); margin-bottom:16px; font-size:24px; }
+  .mic-test p { margin-bottom: 18px; color: var(--med); }
+  .mic-visualizer {
+    width: 100%; max-width: 520px; height: 130px; margin: 26px auto;
+    background: #F0F4F8; border-radius: 12px; overflow:hidden;
+  }
+  .mic-visualizer canvas { width:100%; height:100%; display:block; }
+  .mic-status {
+    font-size: 15px; margin: 16px 0; color: var(--med);
+    transition: color .3s;
+  }
+  .mic-status.detected { color: var(--green); font-weight: 600; }
+  .mic-buttons {
+    display:flex; gap:14px; justify-content:center; flex-wrap:wrap;
+    margin-top: 24px;
+  }
+
+  /* done screen */
+  .done-screen { padding: 32px 28px; }
+  .done-screen h2 { color:var(--navy); margin-bottom:14px; font-size:26px; text-align:center; }
+  .done-screen .summary { text-align:center; margin-bottom: 22px; }
+  .download-area {
+    background: var(--lgreen); border: 1px solid #B5D9B7;
+    padding: 22px; border-radius: 12px; margin: 22px 0;
+  }
+  .download-area h3 { color: var(--navy); margin-bottom: 14px; font-size: 17px; }
+  .file-row {
+    display:flex; justify-content:space-between; align-items:center;
+    padding: 12px 0; border-bottom: 1px solid rgba(0,0,0,0.08); gap:14px;
+  }
+  .file-row:last-child { border-bottom: none; }
+  .file-info { flex:1; min-width:0; }
+  .file-name { font-weight: 600; font-size:15px; color:var(--text); word-break:break-all; }
+  .file-size { font-size: 13px; color: var(--med); margin-top:2px; }
+  .download-hint {
+    font-size:13px; color:var(--med); margin-top:12px;
+    padding-top:12px; border-top:1px solid rgba(0,0,0,0.08);
+  }
+  .send-instructions {
+    background: #F7F9FC; border: 1px solid var(--border);
+    padding: 22px; border-radius: 12px; margin: 22px 0;
+  }
+  .send-instructions h3 { color: var(--navy); margin-bottom: 16px; font-size: 18px; }
+  .send-option {
+    margin-bottom: 16px; padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .send-option:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .send-option .opt-title {
+    font-weight:600; color: var(--blue); margin-bottom: 6px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .send-option .opt-body { font-size: 15px; color: var(--text); }
+  .email-warn {
+    background:#FEF6E7; border:1px solid #F0D9A0; color:#8A6D1B;
+    padding:12px 16px; border-radius:10px; font-size:14px; margin-top:16px;
+  }
+  .cleanup-row {
+    text-align:center; margin-top: 22px; padding-top:18px;
+    border-top: 1px solid var(--border);
+  }
+  .btn-cleanup {
+    background: transparent; color: var(--med); border:1px solid var(--border);
+    font-size:13px; padding: 8px 16px;
+  }
+  .btn-cleanup:hover { background: #F0F2F6; }
+  .btn-cleanup.done { color: var(--green); border-color: var(--green); }
+  .thanks {
+    text-align:center; color:var(--med); margin-top:24px; font-size:15px;
+  }
+</style>
+</head>
+<body>
+
+<div id="floatingIndicator" class="floating-indicator" style="display:none;">
+  <div class="rec-info">
+    <div class="rec-dot" id="recDot"></div>
+    <span id="recStateText">ראיון מוקלט</span>
+    <span class="rec-time" id="recTime">0:00:00</span>
+  </div>
+  <button class="pause-btn" id="pauseBtn">⏸ השהי ראיון</button>
+</div>
+
+<div id="browserWarn" class="warn" style="display:none;">
+  ⚠️ התמלול הקולי החי עובד הכי טוב ב-Chrome או Edge. אם את בדפדפן אחר, אפשר להקליד ידנית — ההקלטה הקולית תישמר באודיו בכל מקרה.
+</div>
+
+<div id="app"></div>
+
+<script>
+// ════════════════════════════════════════════════════════════════════
+//  STAGES: welcome → mic_test → interview → done
+// ════════════════════════════════════════════════════════════════════
+let stage = 'welcome';
+
+// ════════════════════════════════════════════════════════════════════
+//  QUESTIONS — פרוטוקול סבב 2 של שלומית (ירושה במגזר הקיבוצי)
+// ════════════════════════════════════════════════════════════════════
+const QUESTIONS = [
+  // === פתיחה ===
+  {block:0, stage:"פתיחה", cls:"stage-welcome", num:"1.0 · פתיחה",
+   text:"זה הראיון השני שלנו, הפעם דרך הכלי הזה. בנינו אותו כדי לתת לך מרחב לדבר בקצב שלך, בלי לחץ של פגישה ובלי תיאומי לו\"ז. הפעם נרצה להתמקד פחות ברוחב ויותר בעומק — שני מקרים ספציפיים שאת מכירה טוב, ולרדת איתם לפרטים. קחי את הזמן שלך.",
+   note:"זו פתיחה — לא חובה להקליט תשובה. לחצי 'הבא' כשמוכנה."},
+
+  // === חלק 1: איזון בין יורשים ===
+  {block:1, stage:"חלק 1 · איזון בין יורשים", cls:"stage-block1", num:"1.1",
+   text:"ספרי לי על משפחה ספציפית שהגיעה אלייך, שבה חלק מהילדים כבר קיבלו בית מהקיבוץ וחלק לא. מה קרה שם?",
+   note:"שאלת פתיחה רחבה — קחי את הזמן ותארי את הסיפור במלואו, מההגעה שלהם ועד הפתרון. אפשר להיכנס לפרטים."},
+
+  {block:1, stage:"חלק 1 · איזון בין יורשים", cls:"stage-block1", num:"1.1·א",
+   text:"כמה ילדים בדיוק היו במשפחה? כמה קיבלו בית וכמה לא?",
+   note:"מספרים ופרטים — זה החלק שחסר בפעם הקודמת."},
+
+  {block:1, stage:"חלק 1 · איזון בין יורשים", cls:"stage-block1", num:"1.1·ב",
+   text:"מה בדיוק היה שווה הבית שקיבלו? האם היה פער בערך בין הבתים?",
+   note:""},
+
+  {block:1, stage:"חלק 1 · איזון בין יורשים", cls:"stage-block1", num:"1.1·ג",
+   text:"מה הפתרון הספציפי שהצעת? תארי לי אותו צעד אחר צעד.",
+   note:"זה הזהב — המנגנון המדויק שלך לפתרון."},
+
+  {block:1, stage:"חלק 1 · איזון בין יורשים", cls:"stage-block1", num:"1.1·ד",
+   text:"האם השתמשת במנגנון הטבלה שהזכרת? איך הוא עבד במקרה הזה?",
+   note:""},
+
+  {block:1, stage:"חלק 1 · איזון בין יורשים", cls:"stage-block1", num:"1.1·ה",
+   text:"מה היה קורה אם לא היית מתערבת — איך הסכסוך היה נראה?",
+   note:""},
+
+  {block:1, stage:"חלק 1 · איזון בין יורשים", cls:"stage-block1", num:"1.1·ו",
+   text:"מה עורך דין מתחיל היה עושה במקרה הזה — ולמה זה שגוי?",
+   note:"מחלץ ידע הפוך — מה לא לעשות."},
+
+  // === חלק 2: בעלות מול זכות שימוש ===
+  {block:2, stage:"חלק 2 · בעלות מול זכות שימוש", cls:"stage-block2", num:"2.1",
+   text:"ספרי לי על מקרה שבו שאלת הבעלות — מה באמת שייך לחבר הקיבוץ ומה לקיבוץ — השפיעה על מה שהיה אפשר לעשות.",
+   note:"מקרה ספציפי שאת זוכרת. תני לי לראות את התהליך מההתחלה."},
+
+  {block:2, stage:"חלק 2 · בעלות מול זכות שימוש", cls:"stage-block2", num:"2.1·א",
+   text:"איך גילית שמדובר בזכות שימוש ולא בבעלות? מה היה הסימן?",
+   note:""},
+
+  {block:2, stage:"חלק 2 · בעלות מול זכות שימוש", cls:"stage-block2", num:"2.1·ב",
+   text:"מה היה קורה אם הייתם מתייחסים אליו כאל בעלות רגילה? מה היה מתפוצץ?",
+   note:""},
+
+  {block:2, stage:"חלק 2 · בעלות מול זכות שימוש", cls:"stage-block2", num:"2.1·ג",
+   text:"איך הסברת ללקוח את ההבדל? מה הכי קשה לו להבין?",
+   note:""},
+
+  {block:2, stage:"חלק 2 · בעלות מול זכות שימוש", cls:"stage-block2", num:"2.1·ד",
+   text:"האם זה שונה בין קיבוץ שיתופי למתחדש? איך?",
+   note:""},
+
+  {block:2, stage:"חלק 2 · בעלות מול זכות שימוש", cls:"stage-block2", num:"2.1·ה",
+   text:"האם היה מקרה שבו הטעות בזה עלתה למישהו ביוקר?",
+   note:""},
+
+  {block:2, stage:"חלק 2 · בעלות מול זכות שימוש", cls:"stage-block2", num:"2.1·ו",
+   text:"מה הדבר האחד שכל עורך דין שלא מכיר קיבוצים חייב לדעת?",
+   note:"ידע שאין בשום ספר."},
+
+  // === חלק 3: תרחישים מהשטח ===
+  {block:3, stage:"חלק 3 · תרחישים מהשטח", cls:"stage-block3", num:"3.0 · מעבר",
+   text:"עכשיו עוברים לחלק האחרון — כמה תרחישים טיפוסיים מהשטח. אציג לך לקוח שמגיע, ואת תספרי לי איך את מתחילה. אין צורך לזכור מקרה אמיתי — פשוט תגובה טבעית שלך.",
+   note:"לא חובה להקליט תשובה כאן. לחצי 'הבא' כדי להתחיל."},
+
+  {block:3, stage:"חלק 3 · תרחישים מהשטח · תרחיש 1: הזוג הבריא", cls:"stage-block3", num:"3.1",
+   text:"מגיע אלייך זוג מקיבוץ, בני 65, בריאים. אומרים 'אנחנו רוצים לעשות סדר ביחד למקרה שמשהו יקרה.' מה השאלה הראשונה שאת שואלת?",
+   note:""},
+
+  {block:3, stage:"חלק 3 · תרחישים מהשטח · תרחיש 1: הזוג הבריא", cls:"stage-block3", num:"3.1·א",
+   text:"ומה השנייה — מה את מחפשת לגלות מהתשובה?",
+   note:""},
+
+  {block:3, stage:"חלק 3 · תרחישים מהשטח · תרחיש 1: הזוג הבריא", cls:"stage-block3", num:"3.1·ב",
+   text:"מתי את יודעת שהם באמת רוצים ייפוי כוח, ומתי מה שהם רוצים זה משהו אחר?",
+   note:""},
+
+  {block:3, stage:"חלק 3 · תרחישים מהשטח · תרחיש 2: 'הילדים ידאגו'", cls:"stage-block3", num:"3.2",
+   text:"מגיע חבר קיבוץ בן 72 לבדו, אומר 'הילדים שלי בסדר, הם ידאגו לכל מה שצריך, אני לא צריך מסמכים.' מה את אומרת לו?",
+   note:""},
+
+  {block:3, stage:"חלק 3 · תרחישים מהשטח · תרחיש 2: 'הילדים ידאגו'", cls:"stage-block3", num:"3.2·א",
+   text:"מה את מנסה להסביר לו מבלי להישמע מתנשאה?",
+   note:""},
+
+  {block:3, stage:"חלק 3 · תרחישים מהשטח · תרחיש 2: 'הילדים ידאגו'", cls:"stage-block3", num:"3.2·ב",
+   text:"האם את מספרת לו סיפור ממקרה אמיתי? אילו סיפורים עובדים הכי טוב?",
+   note:""},
+
+  {block:3, stage:"חלק 3 · תרחישים מהשטח · תרחיש 3: המשפחה במשבר", cls:"stage-block3", num:"3.3",
+   text:"מגיעים אלייך 3 אחים ואחות, ההורים נפטרו, אין צוואה. הם מתווכחים על הירושה מההורים שהיו חברי קיבוץ. מה את עושה?",
+   note:""},
+
+  {block:3, stage:"חלק 3 · תרחישים מהשטח · תרחיש 3: המשפחה במשבר", cls:"stage-block3", num:"3.3·א",
+   text:"מה השאלה שאת שואלת ראשון?",
+   note:""},
+
+  {block:3, stage:"חלק 3 · תרחישים מהשטח · תרחיש 3: המשפחה במשבר", cls:"stage-block3", num:"3.3·ב",
+   text:"האם זה שונה ממשפחה לא קיבוצית? איך?",
+   note:""},
+
+  {block:3, stage:"חלק 3 · תרחישים מהשטח · תרחיש 4: הדור הבא", cls:"stage-block3", num:"3.4",
+   text:"לקוחה אומרת לך משהו מעניין — 'הילדים שלי גדלו בקיבוץ, הם מה שהיה הקיבוץ. עכשיו שניים מהם עזבו והשלישי נשאר. אני רוצה שהכל יהיה שלו לאחר לכתי — הוא נשאר בקיבוץ.' מה את אומרת לה?",
+   note:""},
+
+  {block:3, stage:"חלק 3 · תרחישים מהשטח · תרחיש 4: הדור הבא", cls:"stage-block3", num:"3.4·א",
+   text:"מה הנקודה הרגישה בניסוח הזה — מה הדגל האדום של המקרה הזה?",
+   note:""},
+
+  {block:3, stage:"חלק 3 · תרחישים מהשטח · תרחיש 4: הדור הבא", cls:"stage-block3", num:"3.4·ב",
+   text:"האם הלקוחה מבינה שאין לך סמכות מלאה לתת לה מה שהיא מבקשת? איך מסבירים זאת?",
+   note:""},
+
+  // === סגירה ===
+  {block:5, stage:"סגירה", cls:"stage-close", num:"ס.1",
+   text:"מה הטעות הכי יקרה שראית עורך דין אחר עושה במקרים האלה?",
+   note:""},
+
+  {block:5, stage:"סגירה", cls:"stage-close", num:"ס.2",
+   text:"אם AI היה עונה ללקוח על מקרה קיבוצי — איפה הוא הכי יכשל?",
+   note:"זה השאלה האחרונה. קחי את הזמן."},
+];
+
+// ════════════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════════════
+let current = 0;
+let answers = {};
+let timestamps = {};
+let recognition = null;
+let isLiveTranscribing = false;
+let mediaRecorder = null;
+let audioChunks = [];
+let pendingChunkWrites = [];
+let recordingStartTime = null;
+let recordingPausedTime = 0;
+let lastPauseStart = null;
+let isInterviewPaused = false;
+let timerInterval = null;
+let micStream = null;
+let recoveredElapsedSeconds = 0;
+
+const transcriptState = {
+  committedText: '',
+  currentInterim: ''
+};
+
+// ════════════════════════════════════════════════════════════════════
+//  LOCAL STORAGE — שמירה אוטומטית
+// ════════════════════════════════════════════════════════════════════
+const STORAGE_KEY = 'shlomit_interview_data';
+function saveToStorage() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      answers, timestamps, current,
+      elapsedSeconds: recordingStartTime ? getElapsedSeconds() : 0,
+      lastSaved: new Date().toISOString()
+    }));
+  } catch(e) { console.warn('storage save failed', e); }
+}
+function loadFromStorage() {
+  try {
+    const data = localStorage.getItem(STORAGE_KEY);
+    return data ? JSON.parse(data) : null;
+  } catch(e) { return null; }
+}
+function clearStorage() {
+  try { localStorage.removeItem(STORAGE_KEY); } catch(e){}
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  INDEXED DB — שמירת chunks של אודיו לעמידות בקריסה
+// ════════════════════════════════════════════════════════════════════
+const DB_NAME = 'shlomit_interview_db';
+const DB_VERSION = 1;
+const CHUNKS_STORE = 'audio_chunks';
+let db = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => { db = req.result; resolve(db); };
+    req.onupgradeneeded = (e) => {
+      const database = e.target.result;
+      if (!database.objectStoreNames.contains(CHUNKS_STORE)) {
+        database.createObjectStore(CHUNKS_STORE, { autoIncrement: true });
+      }
+    };
+  });
+}
+function saveChunk(blob) {
+  return new Promise((resolve, reject) => {
+    if (!db) return reject(new Error('DB not open'));
+    const tx = db.transaction(CHUNKS_STORE, 'readwrite');
+    const store = tx.objectStore(CHUNKS_STORE);
+    const req = store.add(blob);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function getAllChunks() {
+  return new Promise((resolve, reject) => {
+    if (!db) return resolve([]);
+    const tx = db.transaction(CHUNKS_STORE, 'readonly');
+    const store = tx.objectStore(CHUNKS_STORE);
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+function clearChunks() {
+  return new Promise((resolve, reject) => {
+    if (!db) return resolve();
+    const tx = db.transaction(CHUNKS_STORE, 'readwrite');
+    const store = tx.objectStore(CHUNKS_STORE);
+    const req = store.clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+function hasChunks() {
+  return new Promise((resolve) => {
+    if (!db) return resolve(false);
+    const tx = db.transaction(CHUNKS_STORE, 'readonly');
+    const store = tx.objectStore(CHUNKS_STORE);
+    const req = store.count();
+    req.onsuccess = () => resolve(req.result > 0);
+    req.onerror = () => resolve(false);
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  SPEECH RECOGNITION
+// ════════════════════════════════════════════════════════════════════
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function initSpeechRecognition() {
+  if (!SR) {
+    const w = document.getElementById('browserWarn');
+    if (w) w.style.display = 'block';
+    return;
+  }
+  recognition = new SR();
+  recognition.lang = 'he-IL';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  TIMER
+// ════════════════════════════════════════════════════════════════════
+function formatTime(seconds) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+function getElapsedSeconds() {
+  if (!recordingStartTime) return 0;
+  const now = Date.now();
+  const currentPause = lastPauseStart ? (now - lastPauseStart) : 0;
+  return (now - recordingStartTime - recordingPausedTime - currentPause) / 1000;
+}
+function updateTimer() {
+  const el = document.getElementById('recTime');
+  if (el) el.textContent = formatTime(getElapsedSeconds());
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  AUDIO RECORDING
+// ════════════════════════════════════════════════════════════════════
+async function startAudioRecording(savedElapsed = 0) {
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    let options = { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 64000 };
+
+    if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+      options = { mimeType: 'audio/webm' };
+      if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+        options = {};
+      }
+    }
+
+    mediaRecorder = new MediaRecorder(micStream, options);
+    audioChunks = [];
+    pendingChunkWrites = [];
+
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) {
+        audioChunks.push(e.data);
+        const writePromise = saveChunk(e.data).catch(err => {
+          console.warn('chunk save to IDB failed', err);
+        });
+        pendingChunkWrites.push(writePromise);
+      }
+    };
+
+    mediaRecorder.start(1000);
+    recordingStartTime = Date.now() - (savedElapsed * 1000);
+    recordingPausedTime = 0;
+    timerInterval = setInterval(updateTimer, 1000);
+    return true;
+  } catch(e) {
+    console.error(e);
+    alert('לא הצלחנו לגשת למיקרופון. ודאי שאישרת גישה ושאין יישום אחר שמשתמש בו, ונסי שוב.');
+    return false;
+  }
+}
+
+function pauseInterview() {
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.pause();
+  }
+  if (recognition && isLiveTranscribing) {
+    try { recognition.stop(); } catch(e){}
+    isLiveTranscribing = false;
+  }
+  isInterviewPaused = true;
+  lastPauseStart = Date.now();
+
+  const ind = document.getElementById('floatingIndicator');
+  ind.classList.add('paused');
+  document.getElementById('recDot').classList.add('paused');
+  document.getElementById('recStateText').textContent = 'הראיון מושהה';
+  document.getElementById('pauseBtn').textContent = '▶ המשיכי ראיון';
+
+  const recBtn = document.getElementById('recBtn');
+  if (recBtn) {
+    recBtn.disabled = true;
+    recBtn.textContent = '🎤 הראיון מושהה';
+  }
+  const recStatus = document.getElementById('recStatus');
+  if (recStatus) {
+    recStatus.className = 'rec-status background';
+    recStatus.textContent = 'הראיון מושהה — לחצי "המשיכי ראיון" למעלה';
+  }
+}
+
+function resumeInterview() {
+  if (mediaRecorder && mediaRecorder.state === 'paused') {
+    mediaRecorder.resume();
+  }
+  if (lastPauseStart) {
+    recordingPausedTime += (Date.now() - lastPauseStart);
+    lastPauseStart = null;
+  }
+  isInterviewPaused = false;
+
+  const ind = document.getElementById('floatingIndicator');
+  ind.classList.remove('paused');
+  document.getElementById('recDot').classList.remove('paused');
+  document.getElementById('recStateText').textContent = 'ראיון מוקלט';
+  document.getElementById('pauseBtn').textContent = '⏸ השהי ראיון';
+
+  const recBtn = document.getElementById('recBtn');
+  if (recBtn) {
+    recBtn.disabled = false;
+    recBtn.textContent = '🎤 התחילי תמלול חי';
+  }
+  const recStatus = document.getElementById('recStatus');
+  if (recStatus) {
+    recStatus.className = 'rec-status background';
+    recStatus.textContent = 'ההקלטה הקולית רצה ברקע';
+  }
+}
+
+async function stopAllRecording() {
+  if (!mediaRecorder || mediaRecorder.state === 'inactive') return null;
+
+  return new Promise((resolve) => {
+    mediaRecorder.onstop = async () => {
+      try { await Promise.all(pendingChunkWrites); } catch(e) {}
+      try {
+        const allChunks = await getAllChunks();
+        if (allChunks.length > 0) {
+          const blob = new Blob(allChunks, { type: 'audio/webm' });
+          resolve(blob);
+          return;
+        }
+      } catch(e) {}
+      const blob = new Blob(audioChunks, { type: 'audio/webm' });
+      resolve(blob);
+    };
+
+    if (mediaRecorder.state === 'paused') mediaRecorder.resume();
+    mediaRecorder.stop();
+    if (micStream) micStream.getTracks().forEach(t => t.stop());
+    if (timerInterval) clearInterval(timerInterval);
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  STAGE: WELCOME
+// ════════════════════════════════════════════════════════════════════
+function renderWelcome() {
+  document.getElementById('app').innerHTML = `
+    <header>
+      <h1>תחקור — סבב 2</h1>
+      <p>ירושה במגזר הקיבוצי · מקרים מהשטח</p>
+    </header>
+    <div class="card welcome-screen">
+      <span class="stage-label stage-welcome">ברוכה הבאה</span>
+      <h2>תודה על ההשתתפות, שלומית</h2>
+      <p>זה הראיון השני שלנו, הפעם דרך הכלי הזה. בנינו אותו כדי לתת לך מרחב מסודר לדבר בקצב שלך, בלי לחץ של פגישה ובלי תיאומי לו"ז.</p>
+      <p><strong>איך זה עובד:</strong></p>
+      <ul>
+        <li>הראיון מחולק ל-<strong>3 חלקים</strong> סביב הניסיון שלך במגזר הקיבוצי — שני מקרי עומק שאת מכירה טוב, ובסוף כמה תרחישים טיפוסיים</li>
+        <li>הקלטה קולית רצה ברקע, ובמקביל יש <strong>תמלול חי</strong> שתוכלי לתקן ידנית אם משהו לא נקלט נכון</li>
+        <li>ניתן <strong>להשהות את הראיון</strong> בכל רגע — כפתור יופיע למעלה כשנתחיל</li>
+        <li>בסוף יורדים <strong>שני קבצים</strong> אלייך למחשב, ותקבלי הוראות פשוטות איך לשלוח לנו אותם</li>
+      </ul>
+      <p>חלק מהשאלות נכנסות לעומק סביב אותו נושא. תרגישי חופשייה לדלג על שאלה אם אין לך מה להוסיף — לא חובה לענות על הכל.</p>
+      <div class="center">
+        <button class="btn-primary" id="goToMicTest">בדיקת מיקרופון →</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('goToMicTest').onclick = () => {
+    stage = 'mic_test';
+    renderMicTest();
+  };
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  STAGE: MIC TEST
+// ════════════════════════════════════════════════════════════════════
+let micTestAudioContext = null;
+let micTestAnalyser = null;
+let micTestStream = null;
+let micTestAnimationId = null;
+let micTestDetected = false;
+
+async function startMicTest() {
+  try {
+    micTestStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micTestAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+    const source = micTestAudioContext.createMediaStreamSource(micTestStream);
+    micTestAnalyser = micTestAudioContext.createAnalyser();
+    micTestAnalyser.fftSize = 256;
+    source.connect(micTestAnalyser);
+
+    drawMicVisualizer();
+    document.getElementById('micStatus').textContent = '👂 מאזין... תגידי משהו כדי לבדוק';
+    return true;
+  } catch(e) {
+    document.getElementById('micStatus').textContent = '❌ לא הצלחנו לגשת למיקרופון. ודאי שאישרת גישה בדפדפן.';
+    return false;
+  }
+}
+
+function drawMicVisualizer() {
+  const canvas = document.getElementById('micCanvas');
+  if (!canvas || !micTestAnalyser) return;
+  const ctx = canvas.getContext('2d');
+
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = canvas.clientWidth * dpr;
+  canvas.height = canvas.clientHeight * dpr;
+  ctx.scale(dpr, dpr);
+
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  const dataArray = new Uint8Array(micTestAnalyser.frequencyBinCount);
+
+  function draw() {
+    micTestAnimationId = requestAnimationFrame(draw);
+    micTestAnalyser.getByteFrequencyData(dataArray);
+
+    ctx.fillStyle = '#F0F4F8';
+    ctx.fillRect(0, 0, w, h);
+
+    const bars = 42;
+    const barWidth = w / bars;
+    let maxLevel = 0;
+
+    for (let i = 0; i < bars; i++) {
+      const idx = Math.floor(i * dataArray.length / bars);
+      const v = dataArray[idx] / 255;
+      maxLevel = Math.max(maxLevel, v);
+      const barHeight = Math.max(3, v * h * 0.85);
+
+      const x = i * barWidth;
+      const y = (h - barHeight) / 2;
+
+      ctx.fillStyle = v > 0.5 ? '#2E5BA8' : v > 0.2 ? '#0F6E56' : '#9AAACC';
+      ctx.fillRect(x + 2, y, barWidth - 4, barHeight);
+    }
+
+    if (maxLevel > 0.15 && !micTestDetected) {
+      micTestDetected = true;
+      const status = document.getElementById('micStatus');
+      const btn = document.getElementById('proceedBtn');
+      if (status) {
+        status.textContent = '✓ המיקרופון עובד מצוין';
+        status.classList.add('detected');
+      }
+      if (btn) btn.disabled = false;
+    }
+  }
+  draw();
+}
+
+function stopMicTest() {
+  if (micTestAnimationId) cancelAnimationFrame(micTestAnimationId);
+  if (micTestStream) micTestStream.getTracks().forEach(t => t.stop());
+  if (micTestAudioContext) {
+    try { micTestAudioContext.close(); } catch(e){}
+  }
+  micTestStream = null;
+  micTestAudioContext = null;
+  micTestAnalyser = null;
+  micTestDetected = false;
+}
+
+function renderMicTest() {
+  const isRecovery = recoveredElapsedSeconds > 0;
+  const recoveryNote = isRecovery
+    ? `<div class="warn" style="margin-bottom:20px;">
+        ℹ️ ממשיכות מנקודה שעצרת — הקלטה קודמת נשמרה ותצורף לסיום. השעון יתחיל מ-${formatTime(recoveredElapsedSeconds)}.
+       </div>`
+    : '';
+
+  document.getElementById('app').innerHTML = `
+    <header>
+      <h1>תחקור — סבב 2</h1>
+      <p>בדיקת מיקרופון לפני שמתחילים</p>
+    </header>
+    ${recoveryNote}
+    <div class="card mic-test">
+      <span class="stage-label stage-welcome">צעד אחרון לפני שמתחילים</span>
+      <h2>בדיקת מיקרופון</h2>
+      <p>תגידי משהו קצר — אם המיקרופון עובד, תראי את הגלים זזים.</p>
+      <div class="mic-visualizer">
+        <canvas id="micCanvas"></canvas>
+      </div>
+      <div class="mic-status" id="micStatus">⏳ מבקש הרשאת מיקרופון...</div>
+      <div class="mic-buttons">
+        <button class="btn-ghost" id="backToWelcome">← חזרה</button>
+        <button class="btn-primary" id="proceedBtn" disabled>בואי נתחיל! →</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('backToWelcome').onclick = () => {
+    stopMicTest();
+    stage = 'welcome';
+    renderWelcome();
+  };
+
+  document.getElementById('proceedBtn').onclick = async () => {
+    stopMicTest();
+    stage = 'interview';
+    const ok = await startAudioRecording(recoveredElapsedSeconds);
+    if (!ok) {
+      stage = 'welcome';
+      renderWelcome();
+      return;
+    }
+    document.getElementById('floatingIndicator').style.display = 'flex';
+    initSpeechRecognition();
+    setupFloatingControls();
+    renderInterview();
+  };
+
+  startMicTest();
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  FLOATING CONTROLS
+// ════════════════════════════════════════════════════════════════════
+function setupFloatingControls() {
+  document.getElementById('pauseBtn').onclick = () => {
+    if (isInterviewPaused) resumeInterview();
+    else pauseInterview();
+  };
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  STAGE: INTERVIEW
+// ════════════════════════════════════════════════════════════════════
+function renderInterview() {
+  const total = QUESTIONS.length;
+
+  if (current >= total) {
+    finishInterview();
+    return;
+  }
+
+  const q = QUESTIONS[current];
+  const saved = answers[current];
+
+  document.getElementById('app').innerHTML = `
+    <header>
+      <h1>תחקור — סבב 2</h1>
+      <p>ירושה במגזר הקיבוצי</p>
+      <div class="progress-bar"><div class="progress-fill" style="width:${(current/(total-1))*100}%"></div></div>
+    </header>
+    <div class="card">
+      <span class="stage-label ${q.cls}">${q.stage}</span>
+      <div class="q-number">${q.num} · שאלה ${current+1} מתוך ${total}</div>
+      <div class="q-text">${q.text}</div>
+      ${q.note ? `<div class="q-note">💡 ${q.note}</div>` : ''}
+      <div class="controls">
+        <button class="btn-record" id="recBtn">🎤 התחילי תמלול חי</button>
+        <span class="rec-status background" id="recStatus">ההקלטה הקולית רצה ברקע</span>
+      </div>
+      <div class="transcript editable" id="transcript" contenteditable="true">${saved||''}</div>
+      <div class="edit-hint">ניתן לערוך את התמלול ידנית בכל רגע — העריכה תישמר גם בזמן שהתמלול החי פעיל.</div>
+      <div class="nav-row">
+        <button class="btn-ghost" id="prevBtn" ${current===0?'disabled':''}>← הקודם</button>
+        <div>
+          ${saved ? '<span class="saved-pill">✓ נשמר</span>':''}
+          <button class="btn-nav" id="nextBtn">${current===total-1?'סיום הראיון ←':'הבא →'}</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const recBtn = document.getElementById('recBtn');
+  const transcript = document.getElementById('transcript');
+  const recStatus = document.getElementById('recStatus');
+
+  if (!SR) {
+    recBtn.disabled = true;
+    recBtn.textContent = '🎤 תמלול חי לא נתמך — הקלידי ידנית';
+  }
+  if (isInterviewPaused) {
+    recBtn.disabled = true;
+    recBtn.textContent = '🎤 הראיון מושהה';
+    recStatus.textContent = 'הראיון מושהה — לחצי "המשיכי ראיון" למעלה';
+  }
+
+  recBtn.onclick = () => {
+    if (!isLiveTranscribing) startLiveTranscription(transcript, recBtn, recStatus);
+    else stopLiveTranscription(recBtn, recStatus);
+  };
+
+  transcript.oninput = () => {
+    if (isLiveTranscribing) {
+      transcriptState.committedText = transcript.innerText;
+      if (transcriptState.committedText && !transcriptState.committedText.endsWith(' ')) {
+        transcriptState.committedText += ' ';
+      }
+      transcriptState.currentInterim = '';
+    }
+    answers[current] = transcript.innerText.trim();
+    saveToStorage();
+  };
+
+  document.getElementById('nextBtn').onclick = () => {
+    answers[current] = transcript.innerText.trim();
+    if (timestamps[current] === undefined && recordingStartTime) {
+      timestamps[current] = Math.floor(getElapsedSeconds());
+    }
+    if (isLiveTranscribing) stopLiveTranscription(recBtn, recStatus);
+    saveToStorage();
+    current++;
+    renderInterview();
+  };
+
+  const prevBtn = document.getElementById('prevBtn');
+  if (prevBtn) prevBtn.onclick = () => {
+    answers[current] = transcript.innerText.trim();
+    if (isLiveTranscribing) stopLiveTranscription(recBtn, recStatus);
+    saveToStorage();
+    current--;
+    renderInterview();
+  };
+
+  if (timestamps[current] === undefined && recordingStartTime) {
+    timestamps[current] = Math.floor(getElapsedSeconds());
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  LIVE TRANSCRIPTION
+// ════════════════════════════════════════════════════════════════════
+function startLiveTranscription(transcript, btn, status) {
+  if (!recognition || isInterviewPaused) return;
+  isLiveTranscribing = true;
+  btn.classList.add('recording');
+  btn.textContent = '⏹ הפסיקי תמלול חי';
+  status.className = 'rec-status transcribing';
+  status.textContent = '● מתמלל...';
+
+  transcriptState.committedText = transcript.innerText.trim();
+  if (transcriptState.committedText) transcriptState.committedText += ' ';
+  transcriptState.currentInterim = '';
+
+  recognition.onresult = (e) => {
+    let interim = '', finalT = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalT += t + ' ';
+      else interim += t;
+    }
+    if (finalT) transcriptState.committedText += finalT;
+    transcriptState.currentInterim = interim;
+    transcript.innerText = transcriptState.committedText + transcriptState.currentInterim;
+    answers[current] = transcript.innerText.trim();
+    saveToStorage();
+  };
+  recognition.onerror = (e) => {
+    if (status) status.textContent = 'שגיאת תמלול: ' + e.error;
+  };
+  recognition.onend = () => {
+    if (isLiveTranscribing && !isInterviewPaused) {
+      try { recognition.start(); } catch(e){}
+    }
+  };
+  try { recognition.start(); } catch(e){}
+}
+
+function stopLiveTranscription(btn, status) {
+  isLiveTranscribing = false;
+  if (recognition) { try { recognition.stop(); } catch(e){} }
+  if (btn) {
+    btn.classList.remove('recording');
+    btn.textContent = '🎤 המשיכי תמלול חי';
+  }
+  if (status) {
+    status.className = 'rec-status background';
+    status.textContent = 'ההקלטה הקולית רצה ברקע';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  FINISH & EXPORT
+// ════════════════════════════════════════════════════════════════════
+async function finishInterview() {
+  document.getElementById('floatingIndicator').style.display = 'none';
+
+  if (isLiveTranscribing) stopLiveTranscription(null, null);
+
+  document.getElementById('app').innerHTML = `
+    <div class="card done-screen" style="text-align:center;">
+      <h2>שומר את הראיון...</h2>
+      <p style="color:var(--med);">רק כמה שניות. אל תסגרי את הדף.</p>
+    </div>
+  `;
+
+  const audioBlob = await stopAllRecording();
+
+  clearStorage();
+
+  stage = 'done';
+  renderDone(audioBlob);
+}
+
+function renderDone(audioBlob) {
+  const answered = Object.values(answers).filter(a => a && a.length > 0).length;
+  const totalSeconds = Math.floor(getElapsedSeconds());
+  const audioSize = audioBlob ? (audioBlob.size / 1024 / 1024).toFixed(1) : null;
+
+  const date = new Date().toISOString().slice(0, 10);
+  const jsonData = {
+    interview: "שלומית · סבב 2 · ירושה במגזר הקיבוצי",
+    date: new Date().toISOString(),
+    duration_seconds: totalSeconds,
+    duration_formatted: formatTime(totalSeconds),
+    questions_total: QUESTIONS.length,
+    questions_answered: answered,
+    responses: QUESTIONS.map((q, i) => ({
+      index: i,
+      block: q.block,
+      stage: q.stage,
+      number: q.num,
+      question: q.text,
+      answer: answers[i] || "",
+      timestamp_seconds: timestamps[i] !== undefined ? timestamps[i] : null
+    }))
+  };
+  const jsonBlob = new Blob([JSON.stringify(jsonData, null, 2)], {type:'application/json;charset=utf-8'});
+  const jsonUrl = URL.createObjectURL(jsonBlob);
+  const audioUrl = audioBlob ? URL.createObjectURL(audioBlob) : null;
+
+  const jsonFilename = `shlomit_round2_transcript_${date}.json`;
+  const audioFilename = `shlomit_round2_audio_${date}.webm`;
+
+  const audioSizeMB = audioBlob ? audioBlob.size / 1024 / 1024 : 0;
+  const isLargeFile = audioSizeMB > 25;
+
+  document.getElementById('app').innerHTML = `
+    <div class="card done-screen">
+      <h2>סיימנו! תודה שלומית 🙏</h2>
+      <div class="summary">
+        הראיון נמשך <strong>${formatTime(totalSeconds)}</strong> · ${answered} תשובות נרשמו מתוך ${QUESTIONS.length} שאלות
+      </div>
+
+      <div class="download-area">
+        <h3>📦 הקבצים מוכנים להורדה</h3>
+        <div class="file-row">
+          <div class="file-info">
+            <div class="file-name">📄 ${jsonFilename}</div>
+            <div class="file-size">תמלולים מלאים + שאלות · קובץ קטן</div>
+          </div>
+          <a href="${jsonUrl}" download="${jsonFilename}">
+            <button class="btn-success">⬇ הורידי</button>
+          </a>
+        </div>
+        ${audioBlob ? `
+        <div class="file-row">
+          <div class="file-info">
+            <div class="file-name">🎙️ ${audioFilename}</div>
+            <div class="file-size">הקלטה מלאה · ${audioSize}MB</div>
+          </div>
+          <a href="${audioUrl}" download="${audioFilename}">
+            <button class="btn-success">⬇ הורידי</button>
+          </a>
+        </div>
+        ` : ''}
+        <div class="download-hint">
+          💡 הקבצים יישמרו בתיקיית "הורדות" (Downloads) של המחשב שלך
+        </div>
+      </div>
+
+      <div class="send-instructions">
+        <h3>📤 איך לשלוח אלינו את הקבצים</h3>
+
+        <div class="send-option">
+          <div class="opt-title">1 · WhatsApp <span style="font-weight:normal; color:var(--med); font-size:13px;">— הכי פשוט</span></div>
+          <div class="opt-body">
+            פתחי את ה-WhatsApp במחשב או בנייד, צרפי את שני הקבצים, ושלחי. עובד עד 100MB לקובץ — מספיק לראיון רגיל.
+          </div>
+        </div>
+
+        <div class="send-option">
+          <div class="opt-title">2 · WeTransfer <span style="font-weight:normal; color:var(--med); font-size:13px;">— אם הקבצים גדולים, בלי הרשמה</span></div>
+          <div class="opt-body">
+            היכנסי ל-<strong>wetransfer.com</strong>, גררי את הקבצים, רשמי את המייל שלנו, לחצי "שלחי". עד 2GB בחינם.
+          </div>
+        </div>
+
+        <div class="send-option">
+          <div class="opt-title">3 · Google Drive / Dropbox <span style="font-weight:normal; color:var(--med); font-size:13px;">— אם נוח לך</span></div>
+          <div class="opt-body">
+            העלי לכונן שלך, צרי קישור שיתוף, ושלחי לנו את הקישור.
+          </div>
+        </div>
+
+        ${isLargeFile ? `
+        <div class="email-warn">
+          ⚠️ <strong>שימי לב:</strong> קובץ ההקלטה (${audioSize}MB) גדול מ-25MB — לא יעבור במייל רגיל (Gmail/Outlook).
+          עדיף WhatsApp או WeTransfer.
+        </div>
+        ` : ''}
+      </div>
+
+      <div class="cleanup-row">
+        <button class="btn-cleanup" id="cleanupBtn">✓ הורדתי את הקבצים — נקי זיכרון זמני</button>
+        <p style="font-size:12px; color:var(--med); margin-top:8px;">
+          (הקלטה זמנית של ${audioSize || '?'}MB שמורה במחשב שלך עד שתנקי)
+        </p>
+      </div>
+
+      <p class="thanks">
+        אם משהו לא ברור — תכתבי לנו ונפתור מהר.
+      </p>
+    </div>
+  `;
+
+  document.getElementById('cleanupBtn').onclick = async () => {
+    try {
+      await clearChunks();
+      const btn = document.getElementById('cleanupBtn');
+      btn.classList.add('done');
+      btn.textContent = '✓ הזיכרון נוקה';
+      btn.disabled = true;
+    } catch(e) {
+      console.warn('cleanup failed', e);
+    }
+  };
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════════════
+async function init() {
+  try { await openDB(); } catch(e) { console.warn('IDB unavailable:', e); }
+
+  const saved = loadFromStorage();
+  const chunksExist = await hasChunks();
+
+  if (saved && saved.answers && Object.keys(saved.answers).length > 0) {
+    const lastSavedDate = new Date(saved.lastSaved).toLocaleString('he-IL');
+    const audioMsg = chunksExist
+      ? '\n\nההקלטה הקולית הקודמת נשמרה ותצורף לסיום הראיון.'
+      : '\n\nההקלטה הקולית הקודמת לא נשמרה — רק התמלול הטקסטואלי משוחזר.';
+
+    if (confirm(`מצאנו ראיון שמור מ-${lastSavedDate}.\n\nרוצה להמשיך מהשאלה שעצרת בה?${audioMsg}`)) {
+      answers = saved.answers || {};
+      timestamps = saved.timestamps || {};
+      current = saved.current || 0;
+      recoveredElapsedSeconds = saved.elapsedSeconds || 0;
+      stage = 'mic_test';
+      renderMicTest();
+      return;
+    } else {
+      clearStorage();
+      try { await clearChunks(); } catch(e){}
+    }
+  } else if (chunksExist) {
+    try { await clearChunks(); } catch(e){}
+  }
+
+  renderWelcome();
+}
+
+init();
+</script>
+</body>
+</html>
